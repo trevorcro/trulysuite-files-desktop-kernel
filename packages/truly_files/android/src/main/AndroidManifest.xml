@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Truly file and photo manager's Android side (TrulyFilesPlugin.kt,
+     PhotoFiler.kt; the user asked, 2026-10-21), merged into the app that
+     uses it: what All In One's manifest has for them, copied. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Files, the Photo Filer's second tab: every folder on the phone, as a
+         file manager does. Asked for on its own screen in Android settings,
+         only when Files opens. Declared HERE ONLY, in no other package (the
+         user confirmed, 2026-10-21): Google Play allows "All files access"
+         for dedicated file managers, so only an app that is one may use
+         truly_files. The phone's photos, videos and audio need only
+         truly_media_library's ordinary READ_MEDIA_* permissions (out of
+         truly_media, 2026-10-26). -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <!-- Older Android: Files reads and writes with these instead (the same
+         limits as truly_media's and truly_media_library's, so the
+         manifests merge). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28"
+        tools:ignore="ScopedStorage" />
+
+    <!-- The Photo Filer's daily ask: a notification (Android 13+ asks), set
+         again after a restart or an update. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Smaller screenshots (the user asked, 2026-11-09): the ones already
+         on the phone made smaller with the app closed, in a foreground
+         service that says so; new ones by a JobScheduler content trigger
+         (no permission). Its type is mediaProcessing on Android 15+ (made
+         for converting pictures, what this does; the user asked,
+         2026-11-12, for Google Play's review) and dataSync before, where
+         mediaProcessing does not exist. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+
+    <application>
+        <service
+            android:name="org.unifiedhub.truly_files.ShrinkService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|mediaProcessing"
+            tools:targetApi="29" />
+        <service
+            android:name="org.unifiedhub.truly_files.NewScreenshotJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name="org.unifiedhub.truly_files.PhotoFilerReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

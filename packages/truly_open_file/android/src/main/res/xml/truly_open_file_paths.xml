@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folders truly_open_file may hand a file from (the user asked,
+     2026-10-26). Callers: truly_hub's attachments (the app's support and
+     temporary folders), truly_email's attachments (its cache), and
+     truly_files' Files browser (anywhere on the phone's storage and SD
+     cards, which only an app with All files access can read anyway). A
+     path here grants nothing by itself: the provider serves only the one
+     file a TrulyOpenFile.open call grants, and only what this app can
+     already read. -->
+<paths>
+    <!-- getFilesDir(), and app_flutter / getApplicationSupportDirectory. -->
+    <files-path name="files" path="." />
+    <!-- getCacheDir(): getTemporaryDirectory. -->
+    <cache-path name="cache" path="." />
+    <!-- getExternalFilesDir(null) and getExternalCacheDir(). -->
+    <external-files-path name="external_files" path="." />
+    <external-cache-path name="external_cache" path="." />
+    <!-- Shared storage (/storage/emulated/0), for the Files browser. -->
+    <external-path name="external" path="." />
+    <!-- /data/user/0/<app> (getDataDir: app_flutter and the like) and SD
+         cards (/storage/XXXX-XXXX), outside the folders above. -->
+    <root-path name="root" path="." />
+</paths>

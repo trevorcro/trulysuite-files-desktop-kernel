@@ -1,0 +1,26 @@
+name: truly_open_file
+description: "A local file opened in whatever app opens that kind of file (ACTION_VIEW through our own FileProvider). No permission: it replaces open_filex, which declared READ_MEDIA_* in every app."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Off Android: the file: link, as the callers did on a computer.
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+
+flutter:
+  # ACTION_VIEW through TrulyOpenFileProvider (android/,
+  # TrulyOpenFilePlugin.kt). Elsewhere url_launcher opens the file.
+  plugin:
+    platforms:
+      android:
+        package: org.unifiedhub.truly_open_file
+        pluginClass: TrulyOpenFilePlugin

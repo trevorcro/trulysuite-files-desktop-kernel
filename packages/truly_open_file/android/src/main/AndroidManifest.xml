@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- truly_open_file (the user asked, 2026-10-26): a file of ours opened in
+     whatever app opens that kind of file, handed over as a content:// link
+     from our own FileProvider with a read grant for that one file.
+
+     GOOGLE PLAY: NO permission at all here. It replaces open_filex, whose
+     manifest declared READ_MEDIA_IMAGES / READ_MEDIA_VIDEO /
+     READ_MEDIA_AUDIO in every app that used it (Photo and Video Permissions
+     policy: gallery and file manager apps only). Our provider is not
+     exported; the app we open reads only the one file granted to it.
+
+     Its own subclass (TrulyOpenFileProvider), so it never clashes with an
+     app's own androidx FileProvider entry in the merged manifest. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <provider
+            android:name="org.unifiedhub.truly_open_file.TrulyOpenFileProvider"
+            android:authorities="${applicationId}.trulyopenfile"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/truly_open_file_paths" />
+        </provider>
+    </application>
+</manifest>

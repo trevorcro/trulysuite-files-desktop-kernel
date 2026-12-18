@@ -1,0 +1,42 @@
+name: truly_doc_scan
+description: "Scanned and signed documents (2026-12-13, out of truly_notes): pages scanned with the phone's own document scanner (Google's ML Kit scanner on Android, Apple's VisionKit document camera on iPhone), pictures picked elsewhere, the document page (view, sign, reorder, remove, add pages, share or save as a PDF) over pages kept wherever the caller keeps them, and a PDF made of the pages. No permission of its own."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The look, NotificationBar, the dialogs and menu sheets.
+  truly_ui:
+    path: ../truly_ui
+  # The phone's own document scanner (2026-12-13): Google's ML Kit document
+  # scanner on Android (it runs in Google Play services, its own camera
+  # screen, so the app asks for no CAMERA permission; its library adds
+  # INTERNET and ACCESS_NETWORK_STATE, which an app with no internet removes
+  # in its manifest) and Apple's VisionKit document camera on iPhone (the
+  # app's Info.plist needs NSCameraUsageDescription). MIT, maintained,
+  # 3.1.0 published 2026-11-08. Replaced google_mlkit_document_scanner,
+  # which was Android only.
+  cunning_document_scanner: ^3.1.0
+  # Pictures of pages picked where there is no scanner (web, computers),
+  # a scan's files read (XFile), and the Save dialog on a computer.
+  file_selector: ^1.1.0
+  # A PDF made of the pages (Apache-2.0). 3.12, not 3.13: 3.13 needs xml 7,
+  # and flutter_local_notifications' Windows part (truly_notifications, in
+  # Truly One) still needs xml 6.
+  pdf: ">=3.11.0 <3.13.0"
+  # image 4.11.0 says archive ^4.0.9 but calls decodeLazy (archive 4.4),
+  # and pdf 3.12 keeps archive under 4.1: the build failed. An image from
+  # before that call, so the two match (as truly_notes had it).
+  image: ">=4.5.0 <4.11.0"
+  # A PDF shared through the system sheet.
+  share_plus: 13.3.1
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_test:
+    sdk: flutter

@@ -1,0 +1,82 @@
+name: truly_suite_files
+description: "Truly Suite Files: the phone's file manager and the Photo Filer."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Everything Files is (the user asked, 2026-11-01: Truly Suite Files):
+  # Files, every folder on the phone, and the Photo Filer. The only package
+  # with "All files access", which Google Play allows a dedicated file
+  # manager.
+  truly_files:
+    path: ../packages/truly_files
+  truly_ui:
+    path: ../packages/truly_ui
+  # Files' Trash, through truly_files (the user asked, 2026-11-18).
+  truly_trash:
+    path: ../packages/truly_trash
+  # The Permissions card in settings (the user asked, 2026-10-27).
+  truly_permissions:
+    path: ../packages/truly_permissions
+  # The phone's own photos and videos for the Photo Filer (READ_MEDIA_*),
+  # installed in main.
+  truly_media_library:
+    path: ../packages/truly_media_library
+  # The bar every Truly app shows until dismissed.
+  truly_notices:
+    path: ../packages/truly_notices
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  # The store screens (tool/store_screens_test.dart): a stand-in for the
+  # app's own folder, so a demo phone's settings never touch the computer's.
+  path_provider_platform_interface: ^2.1.2
+  plugin_platform_interface: ^2.1.8
+  # The store screens' view and folders, phone or tablet (tool/).
+  truly_store_screens:
+    path: ../packages/truly_store_screens
+  # The launcher icons (branding/truly-suite-icons/make_icons.js draws them).
+  flutter_launcher_icons: ^0.14.4
+
+# The Truly Suite Files icon: Truly One's look, white with the magenta t
+# bottom left over a deep-green folder (2026-11-12, option 10 of
+# files-icon-options). Drawn by
+# branding/truly-suite-icons/make_icons.js into assets/icon; then run
+# `dart run flutter_launcher_icons`.
+flutter_launcher_icons:
+  image_path: "assets/icon/app_icon.png"
+  android: true
+  adaptive_icon_background: "assets/icon/app_icon_background.png"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  # The art already sized to the part a launcher shows (make_icons.js).
+  adaptive_icon_foreground_inset: 0
+  min_sdk_android: 24
+  # The iPhone's copy has no see-through parts (the App Store refuses them).
+  ios: true
+  image_path_ios: "assets/icon/app_icon_ios.png"
+  remove_alpha_ios: true
+  # Windows and macOS (the user asked, 2026-11-12).
+  windows:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    background_color: "#FFFFFF"
+    theme_color: "#00838F"
+
+flutter:
+  uses-material-design: true

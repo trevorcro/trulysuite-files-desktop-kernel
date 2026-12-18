@@ -1,0 +1,85 @@
+name: truly_files
+description: "The Truly file and photo manager: the Photo Filer (swipe to file, leave or delete the day's photos) and Files (every folder on the phone)."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  truly_ui:
+    path: ../truly_ui
+  # Saving, the viewer's media tools.
+  truly_media:
+    path: ../truly_media
+  # The phone's photos, videos and audio, read, with READ_MEDIA_* (the user
+  # asked, 2026-10-26: out of truly_media): the Photo Filer is the Files
+  # app's core purpose, which Google Play's photo policy allows. It fills in
+  # truly_media's MediaLibrary hook on its own (dartPluginClass).
+  truly_media_library:
+    path: ../truly_media_library
+  truly_photo_editor:
+    path: ../truly_photo_editor
+  # A video's Edit: the minimal video editor (2026-11-16).
+  truly_video_editor_minimal:
+    path: ../truly_video_editor_minimal
+  crypto: ^3.0.3
+  # A drive's size and room on Windows (GetDiskFreeSpaceExW), with no runner
+  # code (2026-11-12: Files on Windows and macOS).
+  ffi: ^2.1.0
+  # "Open a folder..." on the iPhone and the Mac App Store build.
+  file_selector: ^1.1.0
+  # Open folder on Android (2026-12-13): a folder from another app
+  # (OneDrive, Dropbox, Nextcloud...) through Android's folder picker, read
+  # and written through the Storage Access Framework. No permission, no
+  # internet (the cloud app does the network).
+  truly_folder_access:
+    path: ../truly_folder_access
+  # A file opened in another app, through our own FileProvider: open_filex
+  # declared READ_MEDIA_* (the user asked, 2026-10-26).
+  truly_open_file:
+    path: ../truly_open_file
+  # The Trash: the Recycle Bin's store and the one Trash screen (the user
+  # asked, 2026-11-18: the Camera's trash the same).
+  truly_trash:
+    path: ../truly_trash
+  # Scan a document (the user asked, 2026-12-13): the phone's document
+  # scanner, the document page (sign, reorder) and the PDF it makes, as
+  # Truly Suite Notes has them. Its ML Kit library's INTERNET and
+  # ACCESS_NETWORK_STATE are removed in Truly Suite Files' manifest.
+  truly_doc_scan:
+    path: ../truly_doc_scan
+  path_provider: ^2.1.6
+  share_plus: 13.3.1
+  shared_preferences: ^2.5.5
+  url_launcher: ^6.3.2
+  video_player: ^2.14.0
+
+dev_dependencies:
+  # test/: one test for each bug found making Files (the user asked,
+  # 2026-11-12).
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  # The Photo Filer's daily ask, Files' "All files access" and the phone's
+  # storage roots (android/, TrulyFilesPlugin.kt, PhotoFiler.kt). The only
+  # package that declares MANAGE_EXTERNAL_STORAGE. iOS has none of it yet.
+  plugin:
+    platforms:
+      android:
+        package: org.unifiedhub.truly_files
+        pluginClass: TrulyFilesPlugin
+      # Folders the user opened, kept across launches (2026-11-12: the
+      # iPhone and the Mac App Store build only see those):
+      # darwin/truly_files, opened_folders.dart.
+      ios:
+        pluginClass: TrulyFilesFoldersPlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: TrulyFilesFoldersPlugin
+        sharedDarwinSource: true
