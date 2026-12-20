@@ -90,7 +90,7 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Truly Suite" "\0"
-            VALUE "FileDescription", "Truly Suite Files" "\0"
+            VALUE "FileDescription", "Files & Photos by Truly Suite" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "truly_suite_files" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Truly Suite. All rights reserved." "\0"

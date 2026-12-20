@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Truly Suite Files</string>
+	<string>Files &amp; Photos by Truly Suite</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,7 +25,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>The Photo Filer goes through your photos and videos so you can file, keep or delete them.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Truly Suite Files saves edited photos and videos back to your library.</string>
+	<string>Files &amp; Photos by Truly Suite saves edited photos and videos back to your library.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

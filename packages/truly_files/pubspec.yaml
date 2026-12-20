@@ -15,6 +15,10 @@ dependencies:
   # Saving, the viewer's media tools.
   truly_media:
     path: ../truly_media
+  # A QR code in a photo the Photo Filer shows (QrLinkBar, 2026-12-19); no
+  # permission.
+  truly_qr:
+    path: ../truly_qr
   # The phone's photos, videos and audio, read, with READ_MEDIA_* (the user
   # asked, 2026-10-26: out of truly_media): the Photo Filer is the Files
   # app's core purpose, which Google Play's photo policy allows. It fills in

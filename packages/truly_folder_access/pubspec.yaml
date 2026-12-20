@@ -1,5 +1,5 @@
 name: truly_folder_access
-description: "Folders the user chose in Android's folder chooser (the Storage Access Framework's persisted grant on that one folder), and everything done in them: list, read, copy in and out, new folder, rename, delete, thumbnails (2026-12-13, out of truly_folder_media). Truly Suite Files' folders from other apps (OneDrive, Dropbox, Nextcloud...) and the chat tray's screenshots. NO permission."
+description: "Folders the user chose in Android's folder chooser (the Storage Access Framework's persisted grant on that one folder), and everything done in them: list, read, copy in and out, new folder, rename, delete, thumbnails (2026-12-13, out of truly_folder_media). Truly Suite Files' folders from other apps (OneDrive, Dropbox, Nextcloud...) and the chat tray's screenshots. And public folders (2026-12-19): files written into the phone's shared storage through MediaStore, the one MediaStore writer (truly_media's saves, truly_kept_files). NO permission."
 publish_to: 'none'
 version: 0.1.0
 

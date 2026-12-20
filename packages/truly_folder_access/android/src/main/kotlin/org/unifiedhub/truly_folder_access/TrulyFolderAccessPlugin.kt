@@ -1,6 +1,8 @@
 package org.unifiedhub.truly_folder_access
 
+import android.annotation.TargetApi
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
@@ -15,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.provider.MediaStore
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -50,12 +53,44 @@ import java.util.concurrent.Executors
  *   videoLength {uri}                       milliseconds, or null
  *   copyOut {uri, to}                       the document copied to a file path
  *   cacheCopy {uri, name, folder}           a copy in the cache's folder (a day)
- *   copyIn {tree, parent, path, name, mime} a file copied in; the new document
+ *   copyIn {tree, parent, path, name, mime, replace}
+ *                                           a file copied in (replace: one of
+ *                                           that name written over); the new
+ *                                           document
  *   createFolder {tree, parent, name}       a new folder; the new document
  *   rename {uri, name}                      the renamed document's uri
  *   delete {uri}                            true when deleted
+ *   read {uri}                              the document's bytes (small files)
+ *   installedAt                             when this app was installed (ms),
+ *                                           to tell a reinstall from a choice
+ *                                           Android's backup put back
  * A document is {id, uri, name, mime, modified, size, folder, canWrite,
- * canDelete, canRename, canAdd}.
+ * canDelete, canRename, canAdd, path}; path is the file's own path where
+ * it is in the phone's own storage (null elsewhere: a cloud app, an SD
+ * card), which this app may or may not be let read.
+ *
+ * Public folders (2026-12-19, the user: an app's own files must outlive an
+ * uninstall): a folder in the phone's shared storage given by its path
+ * there ("Documents/TrulySuite/Sound Recorder", "Download/TrulySuite"),
+ * written through MediaStore, which needs no permission on Android 10+.
+ * Without a permission an app sees there only the files it put there
+ * itself since it was installed: after a reinstall the folder is found
+ * again by choosing it in the folder chooser (pick).
+ *   publicEnsure {path, note?, noteName?}   true when the folder is there (made,
+ *                                           by putting the note file in it,
+ *                                           when it was not)
+ *   publicList {path}                       this app's own files there
+ *   publicCopyIn {path, from, name, mime, replace}
+ *                                           a file copied in (Download, Documents:
+ *                                           anything; Music and the other audio
+ *                                           folders: sound; Pictures, DCIM,
+ *                                           Movies: pictures and videos); the
+ *                                           new document, named as Android
+ *                                           named it ("a (1).m4a" beside "a.m4a")
+ *   publicRename {uri, name}                the renamed document
+ *   publicDelete {uri}                      true when deleted
+ * Android 9 and older: written as plain files, which needs the app's
+ * storage permission (old phones only).
  */
 class TrulyFolderAccessPlugin :
     FlutterPlugin,
@@ -161,7 +196,40 @@ class TrulyFolderAccessPlugin :
                     File(call.argument<String>("path") ?: throw IllegalArgumentException("no path")),
                     call.argument<String>("name") ?: "file",
                     call.argument<String>("mime") ?: "application/octet-stream",
+                    call.argument<Boolean>("replace") ?: false,
                 )
+            }
+            "read" -> background(result) {
+                ctx.contentResolver.openInputStream(uriArg(call))?.use { it.readBytes() }
+                    ?: throw IllegalStateException("cannot read")
+            }
+            "installedAt" -> result.success(
+                try {
+                    ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime
+                } catch (e: Exception) {
+                    0L
+                },
+            )
+            "publicEnsure" -> background(result) {
+                publicEnsure(ctx, relativeArg(call), call.argument<String>("note"), call.argument<String>("noteName"))
+            }
+            "publicList" -> background(result) { publicList(ctx, relativeArg(call)) }
+            "publicCopyIn" -> background(result) {
+                publicCopyIn(
+                    ctx, relativeArg(call),
+                    File(call.argument<String>("from") ?: throw IllegalArgumentException("no from")),
+                    call.argument<String>("name") ?: "file",
+                    call.argument<String>("mime") ?: "application/octet-stream",
+                    call.argument<Boolean>("replace") ?: false,
+                )
+            }
+            "publicRename" -> background(result) {
+                publicRename(ctx, uriArg(call), call.argument<String>("name") ?: throw IllegalArgumentException("no name"))
+            }
+            "publicDelete" -> background(result) {
+                val uri = uriArg(call)
+                if (uri.scheme == "file") File(uri.path ?: "").delete()
+                else ctx.contentResolver.delete(uri, null, null) > 0
             }
             "createFolder" -> background(result) {
                 val tree = uriArg(call, "tree")
@@ -304,7 +372,23 @@ class TrulyFolderAccessPlugin :
             "canDelete" to ((flags and Document.FLAG_SUPPORTS_DELETE) != 0),
             "canRename" to ((flags and Document.FLAG_SUPPORTS_RENAME) != 0),
             "canAdd" to ((flags and Document.FLAG_DIR_SUPPORTS_CREATE) != 0),
+            "path" to pathOf(tree, id),
         )
+    }
+
+    /** The file's own path when [id] is in the phone's own storage; else null. */
+    private fun pathOf(tree: Uri, id: String): String? {
+        if (tree.authority != STORAGE || !id.startsWith("primary:")) return null
+        return File(Environment.getExternalStorageDirectory(), id.substringAfter(':')).absolutePath
+    }
+
+    /** The id of [parent]'s child called [name], or null. */
+    private fun childNamed(ctx: Context, tree: Uri, parent: String, name: String): String? {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent)
+        ctx.contentResolver.query(uri, COLUMNS, null, null, null)?.use { c ->
+            while (c.moveToNext()) if (c.getString(1) == name) return c.getString(0)
+        }
+        return null
     }
 
     private fun children(ctx: Context, tree: Uri, parent: String): List<Map<String, Any?>> {
@@ -410,7 +494,17 @@ class TrulyFolderAccessPlugin :
         return copyOut(ctx, uri, File(dir, "${System.currentTimeMillis()}_$safe"))
     }
 
-    private fun copyIn(ctx: Context, tree: Uri, parent: String, from: File, name: String, mime: String): Map<String, Any?>? {
+    private fun copyIn(ctx: Context, tree: Uri, parent: String, from: File, name: String, mime: String, replace: Boolean): Map<String, Any?>? {
+        if (replace) {
+            val id = childNamed(ctx, tree, parent, name)
+            if (id != null) {
+                val doc = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                ctx.contentResolver.openOutputStream(doc, "wt")?.use { out ->
+                    from.inputStream().use { it.copyTo(out) }
+                } ?: throw IllegalStateException("cannot write $doc")
+                return document(ctx, tree, id)
+            }
+        }
         val folder = DocumentsContract.buildDocumentUriUsingTree(tree, parent)
         val made = DocumentsContract.createDocument(ctx.contentResolver, folder, mime, name)
             ?: throw IllegalStateException("the folder made no file")
@@ -433,5 +527,224 @@ class TrulyFolderAccessPlugin :
         val made = DocumentsContract.createDocument(ctx.contentResolver, folder, Document.MIME_TYPE_DIR, name)
             ?: throw IllegalStateException("the folder made no folder")
         return document(ctx, tree, DocumentsContract.getDocumentId(made))
+    }
+
+    // -------------------------------------------------------- public folders
+
+    /** "Documents/TrulySuite/Sound Recorder", tidied; refused when it climbs out. */
+    private fun relativeArg(call: MethodCall): String {
+        val rel = (call.argument<String>("path") ?: throw IllegalArgumentException("no path"))
+            .replace('\\', '/').trim().trim('/')
+        if (rel.isEmpty() || rel.split('/').any { it == ".." || it == "." }) {
+            throw IllegalArgumentException("not a folder: $rel")
+        }
+        return rel
+    }
+
+    private fun publicDir(rel: String): File = File(Environment.getExternalStorageDirectory(), rel)
+
+    /**
+     * The MediaStore table a new file in [rel] goes into: MediaStore takes
+     * any file only in Download (Downloads) and Documents (Files); sound
+     * only in Music and the other audio folders; pictures and videos only
+     * in Pictures, DCIM and Movies.
+     */
+    @TargetApi(Build.VERSION_CODES.Q)
+    private fun collectionFor(rel: String, mime: String): Uri {
+        val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+        return when (rel.substringBefore('/')) {
+            Environment.DIRECTORY_DOWNLOADS -> MediaStore.Downloads.getContentUri(volume)
+            Environment.DIRECTORY_MUSIC, Environment.DIRECTORY_PODCASTS, Environment.DIRECTORY_RINGTONES,
+            Environment.DIRECTORY_ALARMS, Environment.DIRECTORY_NOTIFICATIONS, "Recordings", "Audiobooks",
+            -> MediaStore.Audio.Media.getContentUri(volume)
+            Environment.DIRECTORY_MOVIES -> MediaStore.Video.Media.getContentUri(volume)
+            Environment.DIRECTORY_PICTURES, Environment.DIRECTORY_DCIM ->
+                if (mime.startsWith("video/")) MediaStore.Video.Media.getContentUri(volume)
+                else MediaStore.Images.Media.getContentUri(volume)
+            else -> MediaStore.Files.getContentUri(volume)
+        }
+    }
+
+    private val publicColumns = arrayOf(
+        MediaStore.MediaColumns._ID,
+        MediaStore.MediaColumns.DISPLAY_NAME,
+        MediaStore.MediaColumns.MIME_TYPE,
+        MediaStore.MediaColumns.DATE_MODIFIED,
+        MediaStore.MediaColumns.SIZE,
+    )
+
+    /** A public file as a document: its own, so it can be written, renamed and deleted. */
+    private fun publicRow(rel: String, uri: Uri, id: String, name: String, mime: String, modified: Long, size: Long) =
+        mapOf<String, Any?>(
+            "id" to id,
+            "uri" to uri.toString(),
+            "name" to name,
+            "mime" to mime,
+            "modified" to modified,
+            "size" to size,
+            "folder" to false,
+            "canWrite" to true,
+            "canDelete" to true,
+            "canRename" to true,
+            "canAdd" to false,
+            "path" to File(publicDir(rel), name).absolutePath,
+        )
+
+    /** [uri]'s row read back, its size from the file itself (MediaStore's may lag). */
+    private fun publicDocument(ctx: Context, rel: String, uri: Uri): Map<String, Any?>? {
+        if (uri.scheme == "file") {
+            val f = File(uri.path ?: return null)
+            if (!f.exists()) return null
+            return publicRow(rel, uri, f.name, f.name, mimeOf(f.name), f.lastModified(), f.length())
+        }
+        ctx.contentResolver.query(uri, publicColumns, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return null
+            val size = try {
+                ctx.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: c.getLong(4)
+            } catch (e: Exception) {
+                if (c.isNull(4)) 0L else c.getLong(4)
+            }
+            return publicRow(
+                rel, uri, c.getLong(0).toString(), c.getString(1) ?: "file",
+                c.getString(2) ?: "application/octet-stream",
+                if (c.isNull(3)) 0L else c.getLong(3) * 1000L, size,
+            )
+        }
+        return null
+    }
+
+    private fun mimeOf(name: String): String =
+        android.webkit.MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+            ?: "application/octet-stream"
+
+    /** This app's own file called [name] in [rel], or null. */
+    @TargetApi(Build.VERSION_CODES.Q)
+    private fun publicOwn(ctx: Context, rel: String, name: String): Uri? {
+        val files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        ctx.contentResolver.query(
+            files, arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf("$rel/", name), null,
+        )?.use { c ->
+            if (c.moveToFirst()) return android.content.ContentUris.withAppendedId(files, c.getLong(0))
+        }
+        return null
+    }
+
+    private fun publicEnsure(ctx: Context, rel: String, note: String?, noteName: String?): Boolean {
+        val dir = publicDir(rel)
+        if (dir.isDirectory) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return dir.mkdirs() || dir.isDirectory
+        if (note == null) return false
+        // MediaStore makes a folder only by putting a file in it.
+        val temp = File(ctx.cacheDir, "folder_note.txt")
+        temp.writeText(note)
+        try {
+            publicCopyIn(ctx, rel, temp, noteName ?: "About this folder.txt", "text/plain", true)
+        } finally {
+            temp.delete()
+        }
+        return dir.isDirectory || publicOwn(ctx, rel, noteName ?: "About this folder.txt") != null
+    }
+
+    private fun publicList(ctx: Context, rel: String): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            publicDir(rel).listFiles()?.filter { it.isFile }?.forEach { f ->
+                out += publicRow(rel, Uri.fromFile(f), f.name, f.name, mimeOf(f.name), f.lastModified(), f.length())
+            }
+            return out
+        }
+        val files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        ctx.contentResolver.query(
+            files, publicColumns, "${MediaStore.MediaColumns.RELATIVE_PATH}=?", arrayOf("$rel/"), null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                out += publicRow(
+                    rel, android.content.ContentUris.withAppendedId(files, id), id.toString(),
+                    c.getString(1) ?: "file", c.getString(2) ?: "application/octet-stream",
+                    if (c.isNull(3)) 0L else c.getLong(3) * 1000L, if (c.isNull(4)) 0L else c.getLong(4),
+                )
+            }
+        }
+        return out
+    }
+
+    private fun publicCopyIn(ctx: Context, rel: String, from: File, name: String, mime: String, replace: Boolean): Map<String, Any?>? {
+        if (!from.exists()) throw IllegalStateException("no file $from")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // Android 9 and older: a plain file (the app's storage permission).
+            val dir = publicDir(rel)
+            if (!dir.isDirectory && !dir.mkdirs()) throw IllegalStateException("cannot make $rel")
+            var target = File(dir, name)
+            if (!replace) {
+                val dot = name.lastIndexOf('.')
+                var n = 1
+                while (target.exists()) {
+                    target = File(dir, if (dot > 0) "${name.substring(0, dot)} ($n)${name.substring(dot)}" else "$name ($n)")
+                    n++
+                }
+            }
+            from.copyTo(target, overwrite = true)
+            return publicDocument(ctx, rel, Uri.fromFile(target))
+        }
+        val resolver = ctx.contentResolver
+        if (replace) {
+            val own = publicOwn(ctx, rel, name)
+            if (own != null) {
+                // Pending while written, so MediaStore reads it again after.
+                resolver.update(own, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 1) }, null, null)
+                resolver.openOutputStream(own, "wt")?.use { out ->
+                    from.inputStream().use { it.copyTo(out) }
+                } ?: throw IllegalStateException("cannot write $own")
+                resolver.update(own, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                return publicDocument(ctx, rel, own)
+            }
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$rel/")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(collectionFor(rel, mime), values)
+            ?: throw IllegalStateException("MediaStore made no file in $rel")
+        try {
+            resolver.openOutputStream(uri)?.use { out ->
+                from.inputStream().use { it.copyTo(out) }
+            } ?: throw IllegalStateException("cannot write $uri")
+            values.clear()
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (e: Exception) {
+            try {
+                resolver.delete(uri, null, null)
+            } catch (ignored: Exception) {
+            }
+            throw e
+        }
+        return publicDocument(ctx, rel, uri)
+    }
+
+    private fun publicRename(ctx: Context, uri: Uri, name: String): Map<String, Any?>? {
+        if (uri.scheme == "file") {
+            val f = File(uri.path ?: throw IllegalArgumentException("no path"))
+            val to = File(f.parentFile, name)
+            if (to.exists() || !f.renameTo(to)) throw IllegalStateException("cannot rename to $name")
+            val rel = to.parentFile!!.absolutePath
+                .removePrefix(Environment.getExternalStorageDirectory().absolutePath).trim('/')
+            return publicDocument(ctx, rel, Uri.fromFile(to))
+        }
+        var rel = ""
+        ctx.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use {
+            if (it.moveToFirst()) rel = (it.getString(0) ?: "").trim('/')
+        }
+        val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
+        if (ctx.contentResolver.update(uri, values, null, null) < 1) {
+            throw IllegalStateException("cannot rename to $name")
+        }
+        return publicDocument(ctx, rel, uri)
     }
 }
