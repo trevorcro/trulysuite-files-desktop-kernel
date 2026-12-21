@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.IBinder
 import android.provider.MediaStore
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import org.json.JSONArray
@@ -342,7 +343,15 @@ object ScreenshotShrinker {
     /** Where the run of the ones already on the phone is, for the page. */
     @Volatile var progress: Map<String, Any?> = mapOf("running" to false)
 
+    /**
+     * Running from here on, not from the first screenshot: listing them
+     * takes over a second on a full phone, and the page, told "not running"
+     * meanwhile, stopped asking and stayed at "Starting..." (2026-12-20).
+     */
     fun startAll(context: Context) {
+        if (progress["running"] != true) {
+            progress = mapOf("running" to true, "done" to 0, "of" to 0)
+        }
         val intent = Intent(context, ShrinkService::class.java)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
     }
@@ -390,6 +399,9 @@ class NewScreenshotJob : JobService() {
 class ShrinkService : Service() {
     companion object {
         @Volatile var stopping = false
+
+        /** A run is going: a second start is ignored. */
+        @Volatile private var busy = false
         private const val CHANNEL = "smaller_screenshots"
         private const val ID = 7433
         private const val DONE_ID = 7434
@@ -442,7 +454,7 @@ class ShrinkService : Service() {
         .build()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (ScreenshotShrinker.progress["running"] == true) return START_NOT_STICKY
+        if (busy) return START_NOT_STICKY
         // mediaProcessing where it exists (Android 15+): pictures converted,
         // which is what this is (2026-11-12, for Google Play's review);
         // dataSync before it.
@@ -452,11 +464,19 @@ class ShrinkService : Service() {
             else -> 0
         }
         try {
-            ServiceCompat.startForeground(this, ID, note("Starting", 0, 0), type)
+            // Android's own call, not ServiceCompat's: that one drops every
+            // type it does not know, mediaProcessing among them (androidx
+            // core 1.13 to 1.18), which left no type at all, and Android
+            // refused the service (found 2026-12-20).
+            val starting = note("Starting", 0, 0)
+            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, starting, type) else startForeground(ID, starting)
         } catch (e: Exception) {
+            Log.e("ShrinkService", "not started", e)
+            ScreenshotShrinker.progress = mapOf("running" to false, "refused" to true)
             stopSelf()
             return START_NOT_STICKY
         }
+        busy = true
         stopping = false
         worker.execute { run() }
         return START_NOT_STICKY
@@ -509,6 +529,7 @@ class ShrinkService : Service() {
             if (done % 5 == 0) manager?.notify(ID, note("$done of ${shots.size}", done, shots.size))
         }
         publish(false, false)
+        busy = false
         ScreenshotShrinker.prefs(this).edit()
             .putString("last", JSONObject(ScreenshotShrinker.progress).toString()).apply()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)

@@ -85,7 +85,8 @@ object ScreenshotChannel {
                 }
                 "progress" -> {
                     val now = ScreenshotShrinker.progress
-                    if (now["running"] == true) {
+                    // Refused: said so, not the last run's figures.
+                    if (now["running"] == true || now["refused"] == true) {
                         result.success(now)
                     } else {
                         val last = ScreenshotShrinker.prefs(app).getString("last", null)
