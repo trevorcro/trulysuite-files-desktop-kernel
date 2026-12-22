@@ -919,10 +919,24 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  truly_file_source:
+    dependency: transitive
+    description:
+      path: "../packages/truly_file_source"
+      relative: true
+    source: path
+    version: "0.1.0"
   truly_files:
     dependency: "direct main"
     description:
       path: "../packages/truly_files"
+      relative: true
+    source: path
+    version: "0.1.0"
+  truly_files_ui:
+    dependency: transitive
+    description:
+      path: "../packages/truly_files_ui"
       relative: true
     source: path
     version: "0.1.0"

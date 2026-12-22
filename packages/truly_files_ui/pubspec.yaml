@@ -1,0 +1,24 @@
+name: truly_files_ui
+description: "Files' screens (2026-12-21, out of truly_files): the folder tree, the folder's contents, ticking, sorting, searching, folder sizes, Copy to / Move to, Rename, Delete, Undo, Info, the path bar, written against truly_file_source's FileSource only, so the same screens browse the phone's own storage (Truly Suite Files) or a remote phone (the Command Center's Cloud File Server page). No dart:io, no plugin of its own: builds for the web."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The file system the screens browse, as an interface.
+  truly_file_source:
+    path: ../truly_file_source
+  # The tools row, dialogs, the path bar, the pane divider, the scroll bars.
+  truly_ui:
+    path: ../truly_ui
+  # The sort, the folder last open, the tree's width, Hide hidden files
+  # (works in a browser too).
+  shared_preferences: ^2.5.5
+
+dev_dependencies:
+  flutter_lints: ^4.0.0

@@ -12,6 +12,14 @@ dependencies:
     sdk: flutter
   truly_ui:
     path: ../truly_ui
+  # Files' screens (2026-12-21: the folder tree and contents, out of this
+  # package so the Command Center's Cloud File Server page uses them too)
+  # and the file-source interface they talk to; this package gives them
+  # the native source (NativeFileSource).
+  truly_files_ui:
+    path: ../truly_files_ui
+  truly_file_source:
+    path: ../truly_file_source
   # Saving, the viewer's media tools.
   truly_media:
     path: ../truly_media
