@@ -19,6 +19,9 @@ dependencies:
     path: ../packages/truly_files
   truly_ui:
     path: ../packages/truly_ui
+  # Whether a newer version is on trulysuite.com.
+  truly_app_update:
+    path: ../packages/truly_app_update
   # Files' Trash, through truly_files (the user asked, 2026-11-18).
   truly_trash:
     path: ../packages/truly_trash
